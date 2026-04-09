@@ -10,7 +10,7 @@ from airflow.operators.bash import BashOperator
 from airflow.providers.mongo.hooks.mongo import MongoHook
 
 # Define paths and the Dataset for Data-Aware Scheduling
-RAW_FILE = '/opt/airflow/data/tiktok_google_play_reviews.csv'
+RAW_FILE = '/opt/airflow/data/tiktok_google_play_reviews_backup.csv'
 PROCESSED_FILE = '/opt/airflow/data/processed_data.csv'
 processed_dataset = Dataset(f"file://{PROCESSED_FILE}")
 
@@ -127,24 +127,29 @@ process_reviews_data()
 def load_to_mongodb():
     @task
     def load_data_to_mongo():
-        df = pd.read_csv(PROCESSED_FILE, keep_default_na=False)
-
-        records = df.to_dict(orient='records')
-
-        # Connecting using UI connection ID
         hook = MongoHook(mongo_conn_id='mongo_default')
         client = hook.get_conn()
+        collection = client.tiktok_analysis.reviews
 
-        # Target DB and Collection
-        db = client.tiktok_analysis
-        collection = db.reviews
-
-        # Drop existing collection if DAG is run multiple times
+        # Drop existing collection if DAG reruns
         collection.drop()
 
-        if records:
-            collection.insert_many(records)
-            print(f"Successfully loaded {len(records)} records to MongoDB.")
+        # process 10000 rows at a time
+        chunk_size = 10000
+        total_inserted = 0
+
+        for chunk in pd.read_csv(PROCESSED_FILE, keep_default_na=False, chunksize=chunk_size):
+
+            # Convert just this small chunk to a dictionary
+            records = chunk.to_dict(orient='records')
+
+            if records:
+                # Insert the chunk into MongoDB
+                collection.insert_many(records)
+                total_inserted += len(records)
+                print(f"Inserted {len(records)} rows... Total so far: {total_inserted}")
+
+        print(f"✅ Success! Loaded a total of {total_inserted} records into MongoDB in chunks.")
 
     load_data_to_mongo()
 
