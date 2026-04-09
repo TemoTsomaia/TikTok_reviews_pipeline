@@ -1,0 +1,22 @@
+# Data files
+data/*.csv
+data/temp_*.csv
+
+# Airflow logs and local configurations
+logs/
+plugins/
+airflow.db
+airflow.cfg
+webserver_config.py
+
+# Python environments and cache
+venv/
+__pycache__/
+*.pyc
+
+# IDE folders
+.idea/
+.vscode/
+
+# Docker/Environment variables
+.env
